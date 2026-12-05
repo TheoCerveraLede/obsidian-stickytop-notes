@@ -1,0 +1,10 @@
+{
+  "id": "stickytop-notes",
+  "name": "StickyTop Notes",
+  "version": "1.0.0",
+  "minAppVersion": "1.5.0",
+  "description": "Place draggable, resizable pastel sticky notes anchored directly inside your notes, with an optional float-on-screen mode.",
+  "author": "TheoCerveraLede",
+  "authorUrl": "https://github.com/TheoCerveraLede",
+  "isDesktopOnly": false
+}

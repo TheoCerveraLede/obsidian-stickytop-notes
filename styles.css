@@ -1,0 +1,255 @@
+/* StickyTop Notes — Pastel Sticky Notes for Obsidian */
+
+.st-anchor-host,
+.st-float-host {
+  position: relative;
+}
+
+.st-anchor-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 0;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 25;
+}
+
+.st-float-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 32;
+}
+
+/* Sticky Note Shell */
+.st-note {
+  --st-x: 40px;
+  --st-y: 40px;
+  --st-w: 240px;
+  --st-h: 200px;
+  --st-z: 1;
+  --st-font-size: 14px;
+  --st-bg: #fff3a3;
+  --st-topbar-bg: rgba(0, 0, 0, 0.055);
+  --st-border: rgba(0, 0, 0, 0.14);
+  --st-ink: #1f2328;
+  --st-ink-muted: rgba(31, 35, 40, 0.62);
+
+  position: absolute;
+  left: var(--st-x);
+  top: var(--st-y);
+  width: var(--st-w);
+  height: var(--st-h);
+  z-index: var(--st-z);
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  border-radius: 7px;
+  background: var(--st-bg);
+  color: var(--st-ink);
+  border: 1px solid var(--st-border);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.22), 0 2px 5px rgba(0, 0, 0, 0.12);
+  overflow: hidden;
+  user-select: none;
+  transition: box-shadow 140ms ease;
+}
+
+.st-note.is-dragging,
+.st-note.is-resizing {
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.34), 0 4px 10px rgba(0, 0, 0, 0.18);
+}
+
+.st-note.is-collapsed {
+  height: 34px;
+}
+
+.st-note.is-collapsed .st-body,
+.st-note.is-collapsed .st-resize-grip {
+  display: none;
+}
+
+.st-note.is-floating {
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.3), 0 0 0 2px rgba(0, 0, 0, 0.16);
+}
+
+/* 5 Classic StickyTop Pastel Colors */
+.st-note.st-color-yellow {
+  --st-bg: #fff3a3;
+  --st-border: #e5d268;
+}
+
+.st-note.st-color-pink {
+  --st-bg: #ffd1dc;
+  --st-border: #eba3b4;
+}
+
+.st-note.st-color-blue {
+  --st-bg: #cfe8ff;
+  --st-border: #96c5f0;
+}
+
+.st-note.st-color-green {
+  --st-bg: #d4f5c7;
+  --st-border: #9bd684;
+}
+
+.st-note.st-color-purple {
+  --st-bg: #e5d4ff;
+  --st-border: #be9ef2;
+}
+
+/* Draggable Top Bar */
+.st-topbar {
+  height: 32px;
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 6px 0 10px;
+  background: var(--st-topbar-bg);
+  cursor: grab;
+}
+
+.st-note.is-dragging .st-topbar {
+  cursor: grabbing;
+}
+
+.st-drag-area {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+}
+
+.st-topbar-tag {
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--st-ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.07);
+}
+
+.st-topbar-tag.is-hidden {
+  display: none;
+}
+
+.st-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.st-note .st-topbar button.st-topbar-btn {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  background-color: transparent;
+  color: var(--st-ink-muted);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: none;
+}
+
+.st-note .st-topbar button.st-topbar-btn:hover,
+.st-note .st-topbar button.st-topbar-btn:focus,
+.st-note .st-topbar button.st-topbar-btn:active {
+  background: rgba(0, 0, 0, 0.08);
+  background-color: rgba(0, 0, 0, 0.08);
+  color: var(--st-ink);
+  box-shadow: none;
+}
+
+.st-note .st-topbar button.st-close-btn:hover,
+.st-note .st-topbar button.st-close-btn.is-confirm {
+  background: rgba(220, 38, 38, 0.13);
+  background-color: rgba(220, 38, 38, 0.13);
+  color: #b91c1c;
+}
+
+/* Editable Sticky Text Body */
+.st-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  padding: 8px 10px 12px;
+}
+
+.st-note .st-body textarea.st-textarea,
+.st-note .st-body textarea.st-textarea:hover,
+.st-note .st-body textarea.st-textarea:focus,
+.st-note .st-body textarea.st-textarea:focus-visible,
+.st-note .st-body textarea.st-textarea:active {
+  width: 100%;
+  height: 100%;
+  resize: none;
+  border: none;
+  outline: none;
+  background: transparent;
+  background-color: transparent;
+  color: var(--st-ink);
+  font-family: var(--font-text);
+  font-size: var(--st-font-size);
+  line-height: 1.45;
+  padding: 0;
+  margin: 0;
+  box-shadow: none;
+  scrollbar-width: none;
+  user-select: text;
+}
+
+.st-note .st-body textarea.st-textarea::selection {
+  background-color: rgba(31, 35, 40, 0.18);
+  color: #1f2328;
+}
+
+.st-note .st-body textarea.st-textarea::placeholder {
+  color: rgba(31, 35, 40, 0.42);
+}
+
+.st-note .st-body textarea.st-textarea::-webkit-scrollbar {
+  display: none;
+}
+
+/* Bottom-Right Corner Resize Grip */
+.st-resize-grip {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 14px;
+  height: 14px;
+  cursor: nwse-resize;
+  opacity: 0.42;
+  background: linear-gradient(
+    135deg,
+    transparent 45%,
+    rgba(31, 35, 40, 0.45) 45%,
+    rgba(31, 35, 40, 0.45) 55%,
+    transparent 55%,
+    transparent 72%,
+    rgba(31, 35, 40, 0.45) 72%,
+    rgba(31, 35, 40, 0.45) 82%,
+    transparent 82%
+  );
+}
+
+.st-note:hover .st-resize-grip {
+  opacity: 0.85;
+}

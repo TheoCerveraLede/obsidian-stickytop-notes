@@ -1,0 +1,25 @@
+{
+  "name": "obsidian-stickytop-notes",
+  "version": "1.0.0",
+  "description": "Place draggable, resizable pastel sticky notes anchored directly inside your notes, with an optional float-on-screen mode.",
+  "main": "main.js",
+  "scripts": {
+    "dev": "node esbuild.config.mjs",
+    "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production"
+  },
+  "keywords": [
+    "obsidian",
+    "obsidian-plugin",
+    "sticky-notes",
+    "post-it",
+    "annotations"
+  ],
+  "author": "TheoCerveraLede",
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "esbuild": "^0.20.0",
+    "obsidian": "latest",
+    "typescript": "^5.3.3"
+  }
+}
