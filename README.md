@@ -1,6 +1,6 @@
 # StickyTop Notes
 
-Place **draggable, resizable pastel sticky notes** anchored directly inside your Obsidian notes — with an optional per-sticky **Float on screen** mode, inspired by the desktop app [StickyTop](https://github.com/TheoCerveraLede/StickyTop).
+Place **draggable, resizable pastel sticky notes / post it** anchored directly inside your Obsidian notes — with an optional per-sticky **Float on screen** mode, inspired by the desktop app [StickyTop](https://github.com/TheoCerveraLede/StickyTop).
 
 > **Author:** [TheoCerveraLede](https://github.com/TheoCerveraLede) · **GitHub Repository:** [obsidian-stickytop-notes](https://github.com/TheoCerveraLede/obsidian-stickytop-notes)
 
