@@ -1,6 +1,6 @@
 {
   "name": "obsidian-stickytop-notes",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Place draggable, resizable pastel sticky notes anchored directly inside your notes, with an optional float-on-screen mode.",
   "main": "main.js",
   "scripts": {

@@ -1,5 +1,5 @@
 // src/settings.ts
-import { App, PluginSettingTab, Setting } from "obsidian";
+import { App, PluginSettingTab, Setting, type SettingDefinitionItem } from "obsidian";
 import type StickyTopNotesPlugin from "./main";
 import type { StickyColor, StickyTopSettings } from "./types";
 
@@ -18,6 +18,134 @@ export class StickyTopSettingTab extends PluginSettingTab {
   constructor(app: App, plugin: StickyTopNotesPlugin) {
     super(app, plugin);
     this.plugin = plugin;
+  }
+
+  getSettingDefinitions(): SettingDefinitionItem[] {
+    return [
+      {
+        name: "Default sticky color",
+        desc: "Pastel color used for newly created sticky notes.",
+        control: {
+          type: "dropdown",
+          key: "defaultColor",
+          defaultValue: DEFAULT_SETTINGS.defaultColor,
+          options: {
+            yellow: "Yellow",
+            pink: "Pink",
+            blue: "Blue",
+            green: "Green",
+            purple: "Purple",
+          },
+        },
+      },
+      {
+        name: "Default font size",
+        desc: "Initial text size inside new sticky notes.",
+        control: {
+          type: "dropdown",
+          key: "defaultFontSize",
+          defaultValue: String(DEFAULT_SETTINGS.defaultFontSize),
+          options: {
+            "12": "Small (12px)",
+            "14": "Medium (14px)",
+            "17": "Large (17px)",
+            "21": "Extra large (21px)",
+          },
+        },
+      },
+      {
+        name: "Default width (px)",
+        desc: "Width applied to new sticky notes.",
+        control: {
+          type: "slider",
+          key: "defaultWidth",
+          defaultValue: DEFAULT_SETTINGS.defaultWidth,
+          min: 180,
+          max: 440,
+          step: 10,
+        },
+      },
+      {
+        name: "Default height (px)",
+        desc: "Height applied to new sticky notes.",
+        control: {
+          type: "slider",
+          key: "defaultHeight",
+          defaultValue: DEFAULT_SETTINGS.defaultHeight,
+          min: 140,
+          max: 420,
+          step: 10,
+        },
+      },
+      {
+        name: "Only delete via menu or confirmation",
+        desc: "Require clicking a second time on × to delete non-empty sticky notes.",
+        control: {
+          type: "toggle",
+          key: "confirmDelete",
+          defaultValue: DEFAULT_SETTINGS.confirmDelete,
+        },
+      },
+      {
+        name: "Spellcheck in sticky notes",
+        desc: "Show spellcheck underlines inside sticky notes (right-click a word to view suggestions).",
+        control: {
+          type: "toggle",
+          key: "spellcheck",
+          defaultValue: DEFAULT_SETTINGS.spellcheck,
+        },
+      },
+    ];
+  }
+
+  getControlValue(key: string): unknown {
+    const settings = this.plugin.store.settings;
+    switch (key) {
+      case "defaultColor":
+        return settings.defaultColor;
+      case "defaultFontSize":
+        return String(settings.defaultFontSize);
+      case "defaultWidth":
+        return settings.defaultWidth;
+      case "defaultHeight":
+        return settings.defaultHeight;
+      case "confirmDelete":
+        return settings.confirmDelete;
+      case "spellcheck":
+        return settings.spellcheck;
+      default:
+        return undefined;
+    }
+  }
+
+  async setControlValue(key: string, value: unknown): Promise<void> {
+    switch (key) {
+      case "defaultColor":
+        await this.plugin.store.updateSettings({ defaultColor: value as StickyColor });
+        break;
+      case "defaultFontSize":
+        await this.plugin.store.updateSettings({
+          defaultFontSize: Number.parseInt(String(value), 10) || 14,
+        });
+        break;
+      case "defaultWidth":
+        if (typeof value === "number") {
+          await this.plugin.store.updateSettings({ defaultWidth: value });
+        }
+        break;
+      case "defaultHeight":
+        if (typeof value === "number") {
+          await this.plugin.store.updateSettings({ defaultHeight: value });
+        }
+        break;
+      case "confirmDelete":
+        await this.plugin.store.updateSettings({ confirmDelete: Boolean(value) });
+        break;
+      case "spellcheck":
+        await this.plugin.store.updateSettings({ spellcheck: Boolean(value) });
+        this.plugin.refresh();
+        break;
+    }
   }
 
   display(): void {
