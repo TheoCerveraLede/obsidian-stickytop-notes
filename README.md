@@ -37,6 +37,7 @@ Spawn a sticky from the left Ribbon or Command Palette, type cleanly without dar
 - **StickyTop Aesthetic & Controls:**
   - Minimalist draggable top bar with transparent `⋯` options menu and `×` close button.
   - **5 classic pastel colors:** `Yellow`, `Pink`, `Blue`, `Green`, `Purple`.
+  - **Custom color picker:** Pick any color via the visual palette, HEX (`#rrggbb` / `#rgb`), or RGB inputs — with automatic dark/light text contrast, live preview, and recent color swatches.
   - **4 font size presets:** `12px`, `14px`, `17px`, `21px`.
   - Corner resize grip (`min 160 × 120 px`), double-click top bar to minimize/restore, copy text, and **Insert text into note** at cursor.
   - Clean writing experience: spellcheck underlines are off by default (with an optional setting to enable spellcheck + native right-click suggestions).
@@ -49,7 +50,7 @@ Spawn a sticky from the left Ribbon or Command Palette, type cleanly without dar
 - **Sticky Menu (`⋯`):**
   - `New sticky note`
   - `Float on screen (stay visible while scrolling)`
-  - `Color` (`Yellow`, `Pink`, `Blue`, `Green`, `Purple`)
+  - `Color` (`Yellow`, `Pink`, `Blue`, `Green`, `Purple`, `Custom…`)
   - `Font size` (`Small`, `Medium`, `Large`, `Extra large`)
   - `Minimize` / `Restore size`
   - `Copy text` / `Insert text into note`
@@ -63,7 +64,8 @@ Spawn a sticky from the left Ribbon or Command Palette, type cleanly without dar
 
 ## Settings
 
-- **Default sticky color**: Pastel color for newly created stickies.
+- **Default sticky color**: Preset pastel color or `Custom color` for newly created stickies.
+- **Default custom color**: Visual palette + synced HEX/RGB input used when **Default sticky color** is set to `Custom color`.
 - **Default font size**: Initial font size (`12px – 21px`).
 - **Default width / height (px)**: Initial dimensions (`180–440 × 140–420`).
 - **Only delete via menu or confirmation**: Require clicking `×` twice for non-empty stickies.
@@ -79,7 +81,7 @@ Spawn a sticky from the left Ribbon or Command Palette, type cleanly without dar
 3. Install and enable the plugin.
 
 ### Manual Installation
-1. Download `main.js`, `manifest.json`, and `styles.css` from the [latest release](../../releases/latest).
+1. Download `main.js`, `manifest.json`, and `styles.css` from the [latest release](https://github.com/TheoCerveraLede/obsidian-stickytop-notes/releases/latest).
 2. Place them inside `<YourVault>/.obsidian/plugins/stickytop-notes/`.
 3. Reload Obsidian and enable **StickyTop Notes** in **Settings → Community plugins**.
 
@@ -87,6 +89,7 @@ Spawn a sticky from the left Ribbon or Command Palette, type cleanly without dar
 
 ```bash
 npm install
+npm test
 npm run build
 ```
 

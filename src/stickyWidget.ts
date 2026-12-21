@@ -1,8 +1,13 @@
 // src/stickyWidget.ts
 import { MarkdownView, Menu, Notice } from "obsidian";
-import type { StickyColor, StickyNoteData } from "./types";
+import {
+  buildClearCustomColorCssProps,
+  buildCustomColorCssProps,
+  resolveInitialCustomHex,
+} from "./colorUtils";
+import type { StickyNoteData, StickyPresetColor } from "./types";
 
-const COLOR_LABELS: ReadonlyArray<{ id: StickyColor; label: string }> = [
+const COLOR_LABELS: ReadonlyArray<{ id: StickyPresetColor; label: string }> = [
   { id: "yellow", label: "Yellow" },
   { id: "pink", label: "Pink" },
   { id: "blue", label: "Blue" },
@@ -21,6 +26,8 @@ export interface StickyWidgetCallbacks {
   getBounds: (floating: boolean) => { width: number; height: number };
   confirmDelete: () => boolean;
   spellcheck: () => boolean;
+  getDefaultCustomColor: () => string;
+  openCustomColorPicker: (currentHex: string, onPick: (hex: string) => void) => void;
   onBringToFront: () => number;
   onUpdate: (patch: Partial<StickyNoteData>, immediate?: boolean) => void;
   onToggleFloat: () => void;
@@ -45,6 +52,15 @@ function applyGeometryProps(el: HTMLElement, data: StickyNoteData): void {
   });
 }
 
+function applyColorProps(el: HTMLElement, data: StickyNoteData, defaultCustomColor: string): void {
+  if (data.color === "custom") {
+    const hex = resolveInitialCustomHex(data.color, data.customColor, defaultCustomColor);
+    el.setCssProps(buildCustomColorCssProps(hex));
+  } else {
+    el.setCssProps(buildClearCustomColorCssProps());
+  }
+}
+
 function buildCollapsedPreview(text: string): string {
   const trimmed = text.replace(/\s+/g, " ").trim();
   if (!trimmed) {
@@ -66,6 +82,7 @@ export function renderStickyWidget(
   });
   root.setAttr("data-sticky-id", sticky.id);
   applyGeometryProps(root, sticky);
+  applyColorProps(root, sticky, callbacks.getDefaultCustomColor());
 
   // Bring to front on any interaction
   root.addEventListener("pointerdown", () => {
@@ -198,10 +215,37 @@ export function renderStickyWidget(
           .onClick(() => {
             sticky.color = c.id;
             root.setAttr("class", buildRootClasses(sticky));
+            applyColorProps(root, sticky, callbacks.getDefaultCustomColor());
             callbacks.onUpdate({ color: c.id }, true);
           });
       });
     }
+
+    menu.addItem((item) => {
+      const isCustom = sticky.color === "custom";
+      const customLabel =
+        isCustom && sticky.customColor
+          ? `Color: Custom (${sticky.customColor.toUpperCase()})…`
+          : "Color: Custom…";
+      item
+        .setTitle(customLabel)
+        .setIcon("palette")
+        .setChecked(isCustom)
+        .onClick(() => {
+          const initialHex = resolveInitialCustomHex(
+            sticky.color,
+            sticky.customColor,
+            callbacks.getDefaultCustomColor()
+          );
+          callbacks.openCustomColorPicker(initialHex, (pickedHex) => {
+            sticky.color = "custom";
+            sticky.customColor = pickedHex;
+            root.setAttr("class", buildRootClasses(sticky));
+            applyColorProps(root, sticky, callbacks.getDefaultCustomColor());
+            callbacks.onUpdate({ color: "custom", customColor: pickedHex }, true);
+          });
+        });
+    });
 
     menu.addSeparator();
 

@@ -1,11 +1,14 @@
 // src/types.ts
 
-export type StickyColor = "yellow" | "pink" | "blue" | "green" | "purple";
+export type StickyPresetColor = "yellow" | "pink" | "blue" | "green" | "purple";
+export type StickyColor = StickyPresetColor | "custom";
 
 export interface StickyNoteData {
   id: string;
   text: string;
   color: StickyColor;
+  /** Normalized 6-digit hex color (#rrggbb) used when color === "custom". */
+  customColor?: string;
   fontSize: number;
   x: number;
   y: number;
@@ -20,6 +23,8 @@ export interface StickyNoteData {
 
 export interface StickyTopSettings {
   defaultColor: StickyColor;
+  defaultCustomColor: string;
+  recentCustomColors: string[];
   defaultFontSize: number;
   defaultWidth: number;
   defaultHeight: number;

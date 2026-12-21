@@ -1,5 +1,6 @@
 // src/manager.ts
 import { App, FileView, MarkdownView, Notice, WorkspaceLeaf } from "obsidian";
+import { StickyColorPickerModal } from "./colorPickerModal";
 import type { StickyStore } from "./store";
 import { renderStickyWidget, type RenderedStickyHandle } from "./stickyWidget";
 import type { StickyNoteData } from "./types";
@@ -143,6 +144,18 @@ export class StickyLeafManager {
       },
       confirmDelete: () => this.store.settings.confirmDelete,
       spellcheck: () => this.store.settings.spellcheck,
+      getDefaultCustomColor: () => this.store.settings.defaultCustomColor,
+      openCustomColorPicker: (currentHex, onPick) => {
+        new StickyColorPickerModal(
+          this.app,
+          currentHex,
+          this.store.settings.recentCustomColors,
+          (pickedHex) => {
+            this.store.recordRecentCustomColor(pickedHex);
+            onPick(pickedHex);
+          }
+        ).open();
+      },
       onBringToFront: () => this.store.bringToFront(filePath, sticky.id),
       onUpdate: (patch, immediate) => {
         this.store.updateSticky(filePath, sticky.id, patch, immediate);

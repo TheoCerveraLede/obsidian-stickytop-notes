@@ -23,13 +23,396 @@ __export(main_exports, {
   default: () => StickyTopNotesPlugin
 });
 module.exports = __toCommonJS(main_exports);
-var import_obsidian4 = require("obsidian");
+var import_obsidian5 = require("obsidian");
 
 // src/manager.ts
-var import_obsidian2 = require("obsidian");
+var import_obsidian3 = require("obsidian");
+
+// src/colorPickerModal.ts
+var import_obsidian = require("obsidian");
+
+// src/colorUtils.ts
+var PRESET_COLORS = [
+  "yellow",
+  "pink",
+  "blue",
+  "green",
+  "purple"
+];
+var PRESET_HEX_MAP = {
+  yellow: "#fff3a3",
+  pink: "#ffd1dc",
+  blue: "#cfe8ff",
+  green: "#d4f5c7",
+  purple: "#e5d4ff"
+};
+var DEFAULT_CUSTOM_HEX = "#ffe4b5";
+var PRESET_COLOR_SET = new Set(PRESET_COLORS);
+var CUSTOM_COLOR_CSS_KEYS = [
+  "--st-bg",
+  "--st-border",
+  "--st-topbar-bg",
+  "--st-ink",
+  "--st-ink-muted",
+  "--st-placeholder",
+  "--st-selection-bg",
+  "--st-selection-ink",
+  "--st-tag-bg",
+  "--st-btn-hover",
+  "--st-grip",
+  "--st-close-hover-bg",
+  "--st-close-hover-ink"
+];
+function isPresetColor(value) {
+  return typeof value === "string" && PRESET_COLOR_SET.has(value);
+}
+function normalizeHexColor(value) {
+  if (typeof value !== "string") {
+    return null;
+  }
+  const trimmed = value.trim().toLowerCase();
+  const raw = trimmed.startsWith("#") ? trimmed.slice(1) : trimmed;
+  if (/^[0-9a-f]{3}$/.test(raw)) {
+    const expanded = raw.split("").map((ch) => `${ch}${ch}`).join("");
+    return `#${expanded}`;
+  }
+  if (/^[0-9a-f]{6}$/.test(raw)) {
+    return `#${raw}`;
+  }
+  return null;
+}
+function hexToRgb(hex) {
+  const normalized = normalizeHexColor(hex) ?? DEFAULT_CUSTOM_HEX;
+  const r = Number.parseInt(normalized.slice(1, 3), 16);
+  const g = Number.parseInt(normalized.slice(3, 5), 16);
+  const b = Number.parseInt(normalized.slice(5, 7), 16);
+  return { r, g, b };
+}
+function clampByte(n) {
+  return Math.max(0, Math.min(255, Math.round(n)));
+}
+function rgbToHex(r, g, b) {
+  const toHex = (value) => clampByte(value).toString(16).padStart(2, "0");
+  return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+}
+function parseColorInput(input) {
+  const trimmed = input.trim();
+  if (!trimmed) {
+    return null;
+  }
+  const hex = normalizeHexColor(trimmed);
+  if (hex) {
+    return hex;
+  }
+  const rgbFuncMatch = /^rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$/i.exec(trimmed);
+  const rgbCommaMatch = /^(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})$/.exec(trimmed);
+  const rgbSpaceMatch = /^(\d{1,3})\s+(\d{1,3})\s+(\d{1,3})$/.exec(trimmed);
+  const match = rgbFuncMatch ?? rgbCommaMatch ?? rgbSpaceMatch;
+  if (!match) {
+    return null;
+  }
+  const r = Number.parseInt(match[1], 10);
+  const g = Number.parseInt(match[2], 10);
+  const b = Number.parseInt(match[3], 10);
+  if (r < 0 || r > 255 || g < 0 || g > 255 || b < 0 || b > 255) {
+    return null;
+  }
+  return rgbToHex(r, g, b);
+}
+function srgbToLinear(channel) {
+  const c = channel / 255;
+  return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+}
+function getRelativeLuminance(hex) {
+  const { r, g, b } = hexToRgb(hex);
+  return 0.2126 * srgbToLinear(r) + 0.7152 * srgbToLinear(g) + 0.0722 * srgbToLinear(b);
+}
+function isDarkColor(hex) {
+  return getRelativeLuminance(hex) < 0.36;
+}
+function mixHex(hexA, hexB, weightB) {
+  const t = Math.max(0, Math.min(1, weightB));
+  const a = hexToRgb(hexA);
+  const b = hexToRgb(hexB);
+  return rgbToHex(
+    a.r + (b.r - a.r) * t,
+    a.g + (b.g - a.g) * t,
+    a.b + (b.b - a.b) * t
+  );
+}
+function buildCustomColorCssProps(hex) {
+  const bg = normalizeHexColor(hex) ?? DEFAULT_CUSTOM_HEX;
+  const dark = isDarkColor(bg);
+  if (dark) {
+    return {
+      "--st-bg": bg,
+      "--st-border": mixHex(bg, "#ffffff", 0.2),
+      "--st-topbar-bg": "rgba(255, 255, 255, 0.08)",
+      "--st-ink": "#f5f7fa",
+      "--st-ink-muted": "rgba(245, 247, 250, 0.72)",
+      "--st-placeholder": "rgba(245, 247, 250, 0.5)",
+      "--st-selection-bg": "rgba(255, 255, 255, 0.24)",
+      "--st-selection-ink": "#ffffff",
+      "--st-tag-bg": "rgba(255, 255, 255, 0.14)",
+      "--st-btn-hover": "rgba(255, 255, 255, 0.14)",
+      "--st-grip": "rgba(245, 247, 250, 0.5)",
+      "--st-close-hover-bg": "rgba(248, 113, 113, 0.28)",
+      "--st-close-hover-ink": "#fecaca"
+    };
+  }
+  return {
+    "--st-bg": bg,
+    "--st-border": mixHex(bg, "#000000", 0.22),
+    "--st-topbar-bg": "rgba(0, 0, 0, 0.055)",
+    "--st-ink": "#1f2328",
+    "--st-ink-muted": "rgba(31, 35, 40, 0.62)",
+    "--st-placeholder": "rgba(31, 35, 40, 0.42)",
+    "--st-selection-bg": "rgba(31, 35, 40, 0.18)",
+    "--st-selection-ink": "#1f2328",
+    "--st-tag-bg": "rgba(0, 0, 0, 0.07)",
+    "--st-btn-hover": "rgba(0, 0, 0, 0.08)",
+    "--st-grip": "rgba(31, 35, 40, 0.45)",
+    "--st-close-hover-bg": "rgba(220, 38, 38, 0.13)",
+    "--st-close-hover-ink": "#b91c1c"
+  };
+}
+function buildClearCustomColorCssProps() {
+  const props = {};
+  for (const key of CUSTOM_COLOR_CSS_KEYS) {
+    props[key] = "";
+  }
+  return props;
+}
+function resolveInitialCustomHex(stickyColor, stickyCustomColor, defaultCustomColor) {
+  const normalizedCustom = normalizeHexColor(stickyCustomColor);
+  if (normalizedCustom) {
+    return normalizedCustom;
+  }
+  if (isPresetColor(stickyColor)) {
+    return PRESET_HEX_MAP[stickyColor];
+  }
+  return normalizeHexColor(defaultCustomColor) ?? DEFAULT_CUSTOM_HEX;
+}
+function updateRecentCustomColors(existing, hex, max = 6) {
+  const normalized = normalizeHexColor(hex);
+  const result = [];
+  if (normalized) {
+    result.push(normalized);
+  }
+  for (const item of existing) {
+    const candidate = normalizeHexColor(item);
+    if (candidate && !result.includes(candidate)) {
+      result.push(candidate);
+    }
+    if (result.length >= max) {
+      break;
+    }
+  }
+  return result.slice(0, max);
+}
+
+// src/colorPickerModal.ts
+var PRESET_NAMES = {
+  yellow: "Yellow",
+  pink: "Pink",
+  blue: "Blue",
+  green: "Green",
+  purple: "Purple"
+};
+var StickyColorPickerModal = class extends import_obsidian.Modal {
+  currentHex;
+  recentColors;
+  onApply;
+  isValid = true;
+  constructor(app, initialColor, recentColors, onApply) {
+    super(app);
+    this.currentHex = normalizeHexColor(initialColor) ?? "#ffe4b5";
+    this.recentColors = recentColors;
+    this.onApply = onApply;
+  }
+  onOpen() {
+    const { contentEl, modalEl, titleEl } = this;
+    contentEl.empty();
+    modalEl.addClass("st-color-modal");
+    titleEl.setText("Custom sticky color");
+    const previewEl = contentEl.createDiv({ cls: "st-color-preview" });
+    const previewTopbar = previewEl.createDiv({ cls: "st-color-preview-topbar" });
+    previewTopbar.createSpan({ cls: "st-color-preview-tag", text: "Preview" });
+    const previewActions = previewTopbar.createDiv({ cls: "st-color-preview-actions" });
+    previewActions.createSpan({ text: "\u22EF" });
+    previewActions.createSpan({ text: "\xD7" });
+    previewEl.createDiv({
+      cls: "st-color-preview-body",
+      text: "Sample sticky note text with automatic contrast."
+    });
+    const pickerRow = contentEl.createDiv({ cls: "st-color-picker-row" });
+    const nativeInput = pickerRow.createEl("input", {
+      cls: "st-color-native",
+      type: "color"
+    });
+    nativeInput.setAttr("aria-label", "Color palette");
+    nativeInput.value = this.currentHex;
+    const hexWrap = pickerRow.createDiv({ cls: "st-color-hex-wrap" });
+    hexWrap.createSpan({ cls: "st-color-field-label", text: "HEX (or rgb)" });
+    const hexInput = hexWrap.createEl("input", {
+      cls: "st-color-hex-input",
+      type: "text",
+      placeholder: "#ffe4b5 or rgb(255, 228, 181)"
+    });
+    hexInput.value = this.currentHex;
+    const errorEl = contentEl.createDiv({ cls: "st-color-error is-hidden" });
+    const rgbRow = contentEl.createDiv({ cls: "st-color-rgb-row" });
+    const rgbInputs = {
+      r: this.createRgbField(rgbRow, "R"),
+      g: this.createRgbField(rgbRow, "G"),
+      b: this.createRgbField(rgbRow, "B")
+    };
+    const applyBtnRef = { el: null };
+    const setValidityError = (message) => {
+      if (message) {
+        this.isValid = false;
+        hexInput.addClass("is-invalid");
+        errorEl.setText(message);
+        errorEl.removeClass("is-hidden");
+        if (applyBtnRef.el) {
+          applyBtnRef.el.disabled = true;
+        }
+      } else {
+        this.isValid = true;
+        hexInput.removeClass("is-invalid");
+        errorEl.setText("");
+        errorEl.addClass("is-hidden");
+        if (applyBtnRef.el) {
+          applyBtnRef.el.disabled = false;
+        }
+      }
+    };
+    const syncUi = (hex, source) => {
+      this.currentHex = hex;
+      previewEl.setCssProps(buildCustomColorCssProps(hex));
+      if (source !== "native") {
+        nativeInput.value = hex;
+      }
+      if (source !== "hex") {
+        hexInput.value = hex;
+      }
+      if (source !== "rgb") {
+        const rgb = hexToRgb(hex);
+        rgbInputs.r.value = String(rgb.r);
+        rgbInputs.g.value = String(rgb.g);
+        rgbInputs.b.value = String(rgb.b);
+      }
+      setValidityError(null);
+    };
+    const submit = () => {
+      if (!this.isValid) {
+        return;
+      }
+      this.onApply(this.currentHex);
+      this.close();
+    };
+    nativeInput.addEventListener("input", () => {
+      const parsed = normalizeHexColor(nativeInput.value);
+      if (parsed) {
+        syncUi(parsed, "native");
+      }
+    });
+    hexInput.addEventListener("input", () => {
+      const parsed = parseColorInput(hexInput.value);
+      if (parsed) {
+        syncUi(parsed, "hex");
+      } else {
+        setValidityError("Enter a valid HEX (#ffe4b5) or RGB (rgb(255, 228, 181)).");
+      }
+    });
+    hexInput.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter" && this.isValid) {
+        ev.preventDefault();
+        submit();
+      }
+    });
+    const handleRgbInput = () => {
+      const r = Number.parseInt(rgbInputs.r.value, 10);
+      const g = Number.parseInt(rgbInputs.g.value, 10);
+      const b = Number.parseInt(rgbInputs.b.value, 10);
+      if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b) || r < 0 || r > 255 || g < 0 || g > 255 || b < 0 || b > 255) {
+        setValidityError("RGB channels must be integers between 0 and 255.");
+        return;
+      }
+      syncUi(rgbToHex(r, g, b), "rgb");
+    };
+    for (const key of ["r", "g", "b"]) {
+      rgbInputs[key].addEventListener("input", handleRgbInput);
+      rgbInputs[key].addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter" && this.isValid) {
+          ev.preventDefault();
+          submit();
+        }
+      });
+    }
+    const swatchesGroup = contentEl.createDiv({ cls: "st-color-swatches-group" });
+    swatchesGroup.createDiv({ cls: "st-color-field-label", text: "Presets" });
+    const presetRow = swatchesGroup.createDiv({ cls: "st-color-swatches" });
+    for (const preset of PRESET_COLORS) {
+      const hex = PRESET_HEX_MAP[preset];
+      const btn = presetRow.createEl("button", {
+        cls: "st-color-swatch",
+        type: "button"
+      });
+      btn.setCssProps({ "--st-swatch": hex });
+      btn.setAttr("aria-label", `${PRESET_NAMES[preset]} (${hex})`);
+      btn.setAttr("title", `${PRESET_NAMES[preset]} (${hex})`);
+      btn.addEventListener("click", () => syncUi(hex, "swatch"));
+    }
+    if (this.recentColors.length > 0) {
+      swatchesGroup.createDiv({ cls: "st-color-field-label", text: "Recent" });
+      const recentRow = swatchesGroup.createDiv({ cls: "st-color-swatches" });
+      for (const hex of this.recentColors) {
+        const btn = recentRow.createEl("button", {
+          cls: "st-color-swatch",
+          type: "button"
+        });
+        btn.setCssProps({ "--st-swatch": hex });
+        btn.setAttr("aria-label", `Recent color ${hex}`);
+        btn.setAttr("title", hex);
+        btn.addEventListener("click", () => syncUi(hex, "swatch"));
+      }
+    }
+    const footer = contentEl.createDiv({ cls: "st-color-modal-footer" });
+    const cancelBtn = footer.createEl("button", {
+      text: "Cancel",
+      type: "button"
+    });
+    cancelBtn.addEventListener("click", () => this.close());
+    const applyBtn = footer.createEl("button", {
+      cls: "mod-cta",
+      text: "Apply color",
+      type: "button"
+    });
+    applyBtn.addEventListener("click", submit);
+    applyBtnRef.el = applyBtn;
+    syncUi(this.currentHex, "init");
+  }
+  createRgbField(parent, label) {
+    const field = parent.createDiv({ cls: "st-color-rgb-field" });
+    field.createSpan({ cls: "st-color-field-label", text: label });
+    const input = field.createEl("input", {
+      cls: "st-color-rgb-input",
+      type: "number"
+    });
+    input.setAttr("min", "0");
+    input.setAttr("max", "255");
+    input.setAttr("step", "1");
+    input.setAttr("aria-label", `${label} channel (0-255)`);
+    return input;
+  }
+  onClose() {
+    this.contentEl.empty();
+  }
+};
 
 // src/stickyWidget.ts
-var import_obsidian = require("obsidian");
+var import_obsidian2 = require("obsidian");
 var COLOR_LABELS = [
   { id: "yellow", label: "Yellow" },
   { id: "pink", label: "Pink" },
@@ -53,6 +436,14 @@ function applyGeometryProps(el, data) {
     "--st-font-size": `${data.fontSize}px`
   });
 }
+function applyColorProps(el, data, defaultCustomColor) {
+  if (data.color === "custom") {
+    const hex = resolveInitialCustomHex(data.color, data.customColor, defaultCustomColor);
+    el.setCssProps(buildCustomColorCssProps(hex));
+  } else {
+    el.setCssProps(buildClearCustomColorCssProps());
+  }
+}
 function buildCollapsedPreview(text) {
   const trimmed = text.replace(/\s+/g, " ").trim();
   if (!trimmed) {
@@ -66,6 +457,7 @@ function renderStickyWidget(layerEl, sticky, callbacks) {
   });
   root.setAttr("data-sticky-id", sticky.id);
   applyGeometryProps(root, sticky);
+  applyColorProps(root, sticky, callbacks.getDefaultCustomColor());
   root.addEventListener("pointerdown", () => {
     const nextZ = callbacks.onBringToFront();
     sticky.zIndex = nextZ;
@@ -135,7 +527,7 @@ function renderStickyWidget(layerEl, sticky, callbacks) {
     if (callbacks.confirmDelete() && sticky.text.trim().length > 0 && !pendingConfirm) {
       pendingConfirm = true;
       closeBtn.addClass("is-confirm");
-      new import_obsidian.Notice("Click \xD7 again to delete this sticky note.");
+      new import_obsidian2.Notice("Click \xD7 again to delete this sticky note.");
       confirmTimer = window.setTimeout(() => {
         pendingConfirm = false;
         closeBtn.removeClass("is-confirm");
@@ -149,7 +541,7 @@ function renderStickyWidget(layerEl, sticky, callbacks) {
   });
   menuBtn.addEventListener("click", (ev) => {
     ev.stopPropagation();
-    const menu = new import_obsidian.Menu();
+    const menu = new import_obsidian2.Menu();
     menu.addItem((item) => {
       item.setTitle("New sticky note").setIcon("plus").onClick(() => callbacks.onCreateNew());
     });
@@ -162,10 +554,29 @@ function renderStickyWidget(layerEl, sticky, callbacks) {
         item.setTitle(`Color: ${c.label}`).setChecked(sticky.color === c.id).onClick(() => {
           sticky.color = c.id;
           root.setAttr("class", buildRootClasses(sticky));
+          applyColorProps(root, sticky, callbacks.getDefaultCustomColor());
           callbacks.onUpdate({ color: c.id }, true);
         });
       });
     }
+    menu.addItem((item) => {
+      const isCustom = sticky.color === "custom";
+      const customLabel = isCustom && sticky.customColor ? `Color: Custom (${sticky.customColor.toUpperCase()})\u2026` : "Color: Custom\u2026";
+      item.setTitle(customLabel).setIcon("palette").setChecked(isCustom).onClick(() => {
+        const initialHex = resolveInitialCustomHex(
+          sticky.color,
+          sticky.customColor,
+          callbacks.getDefaultCustomColor()
+        );
+        callbacks.openCustomColorPicker(initialHex, (pickedHex) => {
+          sticky.color = "custom";
+          sticky.customColor = pickedHex;
+          root.setAttr("class", buildRootClasses(sticky));
+          applyColorProps(root, sticky, callbacks.getDefaultCustomColor());
+          callbacks.onUpdate({ color: "custom", customColor: pickedHex }, true);
+        });
+      });
+    });
     menu.addSeparator();
     for (const preset of FONT_PRESETS) {
       menu.addItem((item) => {
@@ -187,7 +598,7 @@ function renderStickyWidget(layerEl, sticky, callbacks) {
     });
     menu.addItem((item) => {
       item.setTitle("Copy text").setIcon("copy").onClick(() => {
-        void navigator.clipboard.writeText(sticky.text).then(() => new import_obsidian.Notice("Copied sticky note text.")).catch(() => new import_obsidian.Notice("Unable to copy to clipboard."));
+        void navigator.clipboard.writeText(sticky.text).then(() => new import_obsidian2.Notice("Copied sticky note text.")).catch(() => new import_obsidian2.Notice("Unable to copy to clipboard."));
       });
     });
     const mdView = callbacks.getMarkdownView();
@@ -196,13 +607,13 @@ function renderStickyWidget(layerEl, sticky, callbacks) {
         item.setTitle("Insert text into note").setIcon("file-input").onClick(() => {
           const content = sticky.text.trim();
           if (!content) {
-            new import_obsidian.Notice("Sticky note is empty.");
+            new import_obsidian2.Notice("Sticky note is empty.");
             return;
           }
           const cursor = mdView.editor.getCursor();
           mdView.editor.replaceRange(`${content}
 `, cursor);
-          new import_obsidian.Notice("Inserted sticky text into note.");
+          new import_obsidian2.Notice("Inserted sticky text into note.");
         });
       });
     }
@@ -345,7 +756,7 @@ var StickyLeafManager = class {
     this.store = store;
   }
   getScrollContainer(view) {
-    if (view instanceof import_obsidian2.MarkdownView) {
+    if (view instanceof import_obsidian3.MarkdownView) {
       if (view.getMode() === "source") {
         const cmScroller = view.contentEl.querySelector(".markdown-source-view .cm-scroller");
         if (cmScroller) {
@@ -379,14 +790,14 @@ var StickyLeafManager = class {
   }
   syncAllLeaves(focusId) {
     this.app.workspace.iterateAllLeaves((leaf) => {
-      if (leaf.view instanceof import_obsidian2.FileView) {
+      if (leaf.view instanceof import_obsidian3.FileView) {
         this.syncLeaf(leaf, focusId);
       }
     });
   }
   syncLeaf(leaf, focusId) {
     const view = leaf.view;
-    if (!(view instanceof import_obsidian2.FileView)) {
+    if (!(view instanceof import_obsidian3.FileView)) {
       return;
     }
     this.clearViewLayers(view);
@@ -444,6 +855,18 @@ var StickyLeafManager = class {
       },
       confirmDelete: () => this.store.settings.confirmDelete,
       spellcheck: () => this.store.settings.spellcheck,
+      getDefaultCustomColor: () => this.store.settings.defaultCustomColor,
+      openCustomColorPicker: (currentHex, onPick) => {
+        new StickyColorPickerModal(
+          this.app,
+          currentHex,
+          this.store.settings.recentCustomColors,
+          (pickedHex) => {
+            this.store.recordRecentCustomColor(pickedHex);
+            onPick(pickedHex);
+          }
+        ).open();
+      },
       onBringToFront: () => this.store.bringToFront(filePath, sticky.id),
       onUpdate: (patch, immediate) => {
         this.store.updateSticky(filePath, sticky.id, patch, immediate);
@@ -459,13 +882,13 @@ var StickyLeafManager = class {
           this.syncAllLeaves();
         });
       },
-      getMarkdownView: () => view instanceof import_obsidian2.MarkdownView ? view : null
+      getMarkdownView: () => view instanceof import_obsidian3.MarkdownView ? view : null
     });
   }
   async createStickyInActiveView() {
-    const view = this.app.workspace.getActiveViewOfType(import_obsidian2.FileView);
+    const view = this.app.workspace.getActiveViewOfType(import_obsidian3.FileView);
     if (!view || !view.file) {
-      new import_obsidian2.Notice("Open a note first to add a sticky note.");
+      new import_obsidian3.Notice("Open a note first to add a sticky note.");
       return;
     }
     await this.createStickyInView(view);
@@ -508,37 +931,37 @@ var StickyLeafManager = class {
     this.syncAllLeaves();
   }
   async toggleHiddenInActiveView() {
-    const view = this.app.workspace.getActiveViewOfType(import_obsidian2.FileView);
+    const view = this.app.workspace.getActiveViewOfType(import_obsidian3.FileView);
     if (!view || !view.file) {
-      new import_obsidian2.Notice("Open a note first.");
+      new import_obsidian3.Notice("Open a note first.");
       return;
     }
     const stickies = this.store.getStickies(view.file.path);
     if (stickies.length === 0) {
-      new import_obsidian2.Notice("This note has no sticky notes.");
+      new import_obsidian3.Notice("This note has no sticky notes.");
       return;
     }
     const hidden = await this.store.toggleHidden(view.file.path);
     this.syncAllLeaves();
-    new import_obsidian2.Notice(hidden ? "Sticky notes hidden for this note." : "Sticky notes shown.");
+    new import_obsidian3.Notice(hidden ? "Sticky notes hidden for this note." : "Sticky notes shown.");
   }
   async clearActiveView() {
-    const view = this.app.workspace.getActiveViewOfType(import_obsidian2.FileView);
+    const view = this.app.workspace.getActiveViewOfType(import_obsidian3.FileView);
     if (!view || !view.file) {
       return;
     }
     const count = this.store.getStickies(view.file.path).length;
     if (count === 0) {
-      new import_obsidian2.Notice("This note has no sticky notes.");
+      new import_obsidian3.Notice("This note has no sticky notes.");
       return;
     }
     await this.store.clearNote(view.file.path);
     this.syncAllLeaves();
-    new import_obsidian2.Notice(`Removed ${count} sticky note(s) from this note.`);
+    new import_obsidian3.Notice(`Removed ${count} sticky note(s) from this note.`);
   }
   cleanupAll() {
     this.app.workspace.iterateAllLeaves((leaf) => {
-      if (leaf.view instanceof import_obsidian2.FileView) {
+      if (leaf.view instanceof import_obsidian3.FileView) {
         this.clearViewLayers(leaf.view);
       }
     });
@@ -546,16 +969,18 @@ var StickyLeafManager = class {
 };
 
 // src/settings.ts
-var import_obsidian3 = require("obsidian");
+var import_obsidian4 = require("obsidian");
 var DEFAULT_SETTINGS = {
   defaultColor: "yellow",
+  defaultCustomColor: DEFAULT_CUSTOM_HEX,
+  recentCustomColors: [],
   defaultFontSize: 14,
   defaultWidth: 240,
   defaultHeight: 200,
   confirmDelete: false,
   spellcheck: false
 };
-var StickyTopSettingTab = class extends import_obsidian3.PluginSettingTab {
+var StickyTopSettingTab = class extends import_obsidian4.PluginSettingTab {
   plugin;
   constructor(app, plugin) {
     super(app, plugin);
@@ -565,7 +990,7 @@ var StickyTopSettingTab = class extends import_obsidian3.PluginSettingTab {
     return [
       {
         name: "Default sticky color",
-        desc: "Pastel color used for newly created sticky notes.",
+        desc: "Color used for newly created sticky notes.",
         control: {
           type: "dropdown",
           key: "defaultColor",
@@ -575,8 +1000,18 @@ var StickyTopSettingTab = class extends import_obsidian3.PluginSettingTab {
             pink: "Pink",
             blue: "Blue",
             green: "Green",
-            purple: "Purple"
+            purple: "Purple",
+            custom: "Custom color"
           }
+        }
+      },
+      {
+        name: "Default custom color",
+        desc: "Hex or RGB color used when Default sticky color is set to Custom color.",
+        control: {
+          type: "color",
+          key: "defaultCustomColor",
+          defaultValue: DEFAULT_SETTINGS.defaultCustomColor
         }
       },
       {
@@ -643,6 +1078,8 @@ var StickyTopSettingTab = class extends import_obsidian3.PluginSettingTab {
     switch (key) {
       case "defaultColor":
         return settings.defaultColor;
+      case "defaultCustomColor":
+        return settings.defaultCustomColor;
       case "defaultFontSize":
         return String(settings.defaultFontSize);
       case "defaultWidth":
@@ -660,7 +1097,17 @@ var StickyTopSettingTab = class extends import_obsidian3.PluginSettingTab {
   async setControlValue(key, value) {
     switch (key) {
       case "defaultColor":
-        await this.plugin.store.updateSettings({ defaultColor: value });
+        if (isPresetColor(value) || value === "custom") {
+          await this.plugin.store.updateSettings({ defaultColor: value });
+        }
+        break;
+      case "defaultCustomColor":
+        if (typeof value === "string") {
+          const parsed = parseColorInput(value);
+          if (parsed) {
+            await this.plugin.store.updateSettings({ defaultCustomColor: parsed });
+          }
+        }
         break;
       case "defaultFontSize":
         await this.plugin.store.updateSettings({
@@ -690,36 +1137,75 @@ var StickyTopSettingTab = class extends import_obsidian3.PluginSettingTab {
     const { containerEl } = this;
     containerEl.empty();
     const settings = this.plugin.store.settings;
-    new import_obsidian3.Setting(containerEl).setName("Default sticky color").setDesc("Pastel color used for newly created sticky notes.").addDropdown((drop) => {
-      drop.addOption("yellow", "Yellow").addOption("pink", "Pink").addOption("blue", "Blue").addOption("green", "Green").addOption("purple", "Purple").setValue(settings.defaultColor).onChange(async (value) => {
-        await this.plugin.store.updateSettings({ defaultColor: value });
+    new import_obsidian4.Setting(containerEl).setName("Default sticky color").setDesc("Color used for newly created sticky notes.").addDropdown((drop) => {
+      drop.addOption("yellow", "Yellow").addOption("pink", "Pink").addOption("blue", "Blue").addOption("green", "Green").addOption("purple", "Purple").addOption("custom", "Custom color").setValue(settings.defaultColor).onChange(async (value) => {
+        if (isPresetColor(value) || value === "custom") {
+          await this.plugin.store.updateSettings({ defaultColor: value });
+        }
       });
     });
-    new import_obsidian3.Setting(containerEl).setName("Default font size").setDesc("Initial text size inside new sticky notes.").addDropdown((drop) => {
+    let colorPickerRef = null;
+    let hexTextRef = null;
+    let syncingCustomColor = false;
+    new import_obsidian4.Setting(containerEl).setName("Default custom color").setDesc("Pick from the palette or enter a HEX / RGB color (#ffe4b5 or rgb(255, 228, 181)).").addColorPicker((picker) => {
+      colorPickerRef = picker;
+      picker.setValue(settings.defaultCustomColor).onChange(async (value) => {
+        if (syncingCustomColor) {
+          return;
+        }
+        const parsed = parseColorInput(value);
+        if (!parsed) {
+          return;
+        }
+        syncingCustomColor = true;
+        hexTextRef?.setValue(parsed);
+        hexTextRef?.inputEl.removeClass("is-invalid");
+        syncingCustomColor = false;
+        await this.plugin.store.updateSettings({ defaultCustomColor: parsed });
+      });
+    }).addText((text) => {
+      hexTextRef = text;
+      text.setPlaceholder("#ffe4b5 or rgb(255, 228, 181)").setValue(settings.defaultCustomColor).onChange(async (value) => {
+        if (syncingCustomColor) {
+          return;
+        }
+        const parsed = parseColorInput(value);
+        if (!parsed) {
+          text.inputEl.addClass("is-invalid");
+          return;
+        }
+        text.inputEl.removeClass("is-invalid");
+        syncingCustomColor = true;
+        colorPickerRef?.setValue(parsed);
+        syncingCustomColor = false;
+        await this.plugin.store.updateSettings({ defaultCustomColor: parsed });
+      });
+    });
+    new import_obsidian4.Setting(containerEl).setName("Default font size").setDesc("Initial text size inside new sticky notes.").addDropdown((drop) => {
       drop.addOption("12", "Small (12px)").addOption("14", "Medium (14px)").addOption("17", "Large (17px)").addOption("21", "Extra large (21px)").setValue(String(settings.defaultFontSize)).onChange(async (value) => {
         await this.plugin.store.updateSettings({
           defaultFontSize: Number.parseInt(value, 10) || 14
         });
       });
     });
-    new import_obsidian3.Setting(containerEl).setName("Default width (px)").setDesc("Width applied to new sticky notes.").addSlider((slider) => {
+    new import_obsidian4.Setting(containerEl).setName("Default width (px)").setDesc("Width applied to new sticky notes.").addSlider((slider) => {
       slider.setLimits(180, 440, 10).setValue(settings.defaultWidth).setDynamicTooltip();
       slider.sliderEl.addEventListener("input", () => {
         void this.plugin.store.updateSettings({ defaultWidth: slider.getValue() });
       });
     });
-    new import_obsidian3.Setting(containerEl).setName("Default height (px)").setDesc("Height applied to new sticky notes.").addSlider((slider) => {
+    new import_obsidian4.Setting(containerEl).setName("Default height (px)").setDesc("Height applied to new sticky notes.").addSlider((slider) => {
       slider.setLimits(140, 420, 10).setValue(settings.defaultHeight).setDynamicTooltip();
       slider.sliderEl.addEventListener("input", () => {
         void this.plugin.store.updateSettings({ defaultHeight: slider.getValue() });
       });
     });
-    new import_obsidian3.Setting(containerEl).setName("Only delete via menu or confirmation").setDesc("Require clicking a second time on \xD7 to delete non-empty sticky notes.").addToggle((toggle) => {
+    new import_obsidian4.Setting(containerEl).setName("Only delete via menu or confirmation").setDesc("Require clicking a second time on \xD7 to delete non-empty sticky notes.").addToggle((toggle) => {
       toggle.setValue(settings.confirmDelete).onChange(async (value) => {
         await this.plugin.store.updateSettings({ confirmDelete: value });
       });
     });
-    new import_obsidian3.Setting(containerEl).setName("Spellcheck in sticky notes").setDesc("Show spellcheck underlines inside sticky notes (right-click a word to view suggestions).").addToggle((toggle) => {
+    new import_obsidian4.Setting(containerEl).setName("Spellcheck in sticky notes").setDesc("Show spellcheck underlines inside sticky notes (right-click a word to view suggestions).").addToggle((toggle) => {
       toggle.setValue(settings.spellcheck).onChange(async (value) => {
         await this.plugin.store.updateSettings({ spellcheck: value });
         this.plugin.refresh();
@@ -758,10 +1244,31 @@ var StickyStore = class {
       return;
     }
     const rawSettings = isRecord(raw.settings) ? raw.settings : {};
-    this.data.settings = {
+    const mergedSettings = {
       ...DEFAULT_SETTINGS,
       ...rawSettings
     };
+    const rawDefaultColor = rawSettings.defaultColor;
+    if (isPresetColor(rawDefaultColor) || rawDefaultColor === "custom") {
+      mergedSettings.defaultColor = rawDefaultColor;
+    } else {
+      mergedSettings.defaultColor = DEFAULT_SETTINGS.defaultColor;
+    }
+    mergedSettings.defaultCustomColor = normalizeHexColor(rawSettings.defaultCustomColor) ?? DEFAULT_CUSTOM_HEX;
+    const cleanRecent = [];
+    if (Array.isArray(rawSettings.recentCustomColors)) {
+      for (const entry of rawSettings.recentCustomColors) {
+        const normalized = normalizeHexColor(entry);
+        if (normalized && !cleanRecent.includes(normalized)) {
+          cleanRecent.push(normalized);
+        }
+        if (cleanRecent.length >= 6) {
+          break;
+        }
+      }
+    }
+    mergedSettings.recentCustomColors = cleanRecent;
+    this.data.settings = mergedSettings;
     if (isRecord(raw.notes)) {
       const cleanNotes = {};
       for (const [path, list] of Object.entries(raw.notes)) {
@@ -783,12 +1290,33 @@ var StickyStore = class {
   }
   normalizeSticky(raw) {
     const item = isRecord(raw) ? raw : {};
-    const validColors = /* @__PURE__ */ new Set(["yellow", "pink", "blue", "green", "purple"]);
-    const rawColor = typeof item.color === "string" && validColors.has(item.color) ? item.color : this.data.settings.defaultColor;
-    return {
+    const normalizedItemCustom = normalizeHexColor(item.customColor);
+    let color;
+    let customColor;
+    if (isPresetColor(item.color)) {
+      color = item.color;
+      if (normalizedItemCustom) {
+        customColor = normalizedItemCustom;
+      }
+    } else if (item.color === "custom") {
+      color = "custom";
+      customColor = normalizedItemCustom ?? this.data.settings.defaultCustomColor;
+    } else {
+      const hexFromColor = normalizeHexColor(item.color);
+      if (hexFromColor) {
+        color = "custom";
+        customColor = hexFromColor;
+      } else {
+        color = this.data.settings.defaultColor;
+        if (color === "custom") {
+          customColor = this.data.settings.defaultCustomColor;
+        }
+      }
+    }
+    const sticky = {
       id: typeof item.id === "string" && item.id ? item.id : generateId(),
       text: typeof item.text === "string" ? item.text : "",
-      color: rawColor,
+      color,
       fontSize: typeof item.fontSize === "number" && Number.isFinite(item.fontSize) ? Math.max(9, Math.min(32, item.fontSize)) : this.data.settings.defaultFontSize,
       x: typeof item.x === "number" && Number.isFinite(item.x) ? Math.max(0, item.x) : 40,
       y: typeof item.y === "number" && Number.isFinite(item.y) ? Math.max(0, item.y) : 40,
@@ -799,6 +1327,10 @@ var StickyStore = class {
       collapsed: item.collapsed === true,
       updatedAt: typeof item.updatedAt === "number" && Number.isFinite(item.updatedAt) ? item.updatedAt : Date.now()
     };
+    if (customColor) {
+      sticky.customColor = customColor;
+    }
+    return sticky;
   }
   async flushSave() {
     if (this.saveTimer !== null) {
@@ -822,6 +1354,17 @@ var StickyStore = class {
       ...patch
     };
     await this.flushSave();
+  }
+  recordRecentCustomColor(hex) {
+    const normalized = normalizeHexColor(hex);
+    if (!normalized) {
+      return;
+    }
+    this.data.settings = {
+      ...this.data.settings,
+      recentCustomColors: updateRecentCustomColors(this.data.settings.recentCustomColors, normalized)
+    };
+    this.scheduleSave();
   }
   getStickies(filePath) {
     return this.data.notes[filePath] ?? [];
@@ -866,6 +1409,9 @@ var StickyStore = class {
       collapsed: false,
       updatedAt: Date.now()
     };
+    if (this.data.settings.defaultColor === "custom") {
+      sticky.customColor = this.data.settings.defaultCustomColor;
+    }
     list.push(sticky);
     this.data.notes[filePath] = list;
     await this.flushSave();
@@ -958,7 +1504,7 @@ var StickyStore = class {
 };
 
 // src/main.ts
-var StickyTopNotesPlugin = class extends import_obsidian4.Plugin {
+var StickyTopNotesPlugin = class extends import_obsidian5.Plugin {
   store;
   manager;
   async onload() {
@@ -1009,7 +1555,7 @@ var StickyTopNotesPlugin = class extends import_obsidian4.Plugin {
     );
     this.registerEvent(
       this.app.vault.on("rename", (file, oldPath) => {
-        if (file instanceof import_obsidian4.TFile) {
+        if (file instanceof import_obsidian5.TFile) {
           void this.store.handleRename(oldPath, file.path).then((changed) => {
             if (changed) {
               this.manager.syncAllLeaves();
@@ -1020,7 +1566,7 @@ var StickyTopNotesPlugin = class extends import_obsidian4.Plugin {
     );
     this.registerEvent(
       this.app.vault.on("delete", (file) => {
-        if (file instanceof import_obsidian4.TFile) {
+        if (file instanceof import_obsidian5.TFile) {
           void this.store.handleDelete(file.path).then((changed) => {
             if (changed) {
               this.manager.syncAllLeaves();

@@ -1,10 +1,13 @@
 // src/settings.ts
-import { App, PluginSettingTab, Setting, type SettingDefinitionItem } from "obsidian";
+import { App, ColorComponent, PluginSettingTab, Setting, TextComponent, type SettingDefinitionItem } from "obsidian";
+import { DEFAULT_CUSTOM_HEX, isPresetColor, parseColorInput } from "./colorUtils";
 import type StickyTopNotesPlugin from "./main";
 import type { StickyColor, StickyTopSettings } from "./types";
 
 export const DEFAULT_SETTINGS: StickyTopSettings = {
   defaultColor: "yellow",
+  defaultCustomColor: DEFAULT_CUSTOM_HEX,
+  recentCustomColors: [],
   defaultFontSize: 14,
   defaultWidth: 240,
   defaultHeight: 200,
@@ -24,7 +27,7 @@ export class StickyTopSettingTab extends PluginSettingTab {
     return [
       {
         name: "Default sticky color",
-        desc: "Pastel color used for newly created sticky notes.",
+        desc: "Color used for newly created sticky notes.",
         control: {
           type: "dropdown",
           key: "defaultColor",
@@ -35,7 +38,17 @@ export class StickyTopSettingTab extends PluginSettingTab {
             blue: "Blue",
             green: "Green",
             purple: "Purple",
+            custom: "Custom color",
           },
+        },
+      },
+      {
+        name: "Default custom color",
+        desc: "Hex or RGB color used when Default sticky color is set to Custom color.",
+        control: {
+          type: "color",
+          key: "defaultCustomColor",
+          defaultValue: DEFAULT_SETTINGS.defaultCustomColor,
         },
       },
       {
@@ -103,6 +116,8 @@ export class StickyTopSettingTab extends PluginSettingTab {
     switch (key) {
       case "defaultColor":
         return settings.defaultColor;
+      case "defaultCustomColor":
+        return settings.defaultCustomColor;
       case "defaultFontSize":
         return String(settings.defaultFontSize);
       case "defaultWidth":
@@ -121,7 +136,17 @@ export class StickyTopSettingTab extends PluginSettingTab {
   async setControlValue(key: string, value: unknown): Promise<void> {
     switch (key) {
       case "defaultColor":
-        await this.plugin.store.updateSettings({ defaultColor: value as StickyColor });
+        if (isPresetColor(value) || value === "custom") {
+          await this.plugin.store.updateSettings({ defaultColor: value });
+        }
+        break;
+      case "defaultCustomColor":
+        if (typeof value === "string") {
+          const parsed = parseColorInput(value);
+          if (parsed) {
+            await this.plugin.store.updateSettings({ defaultCustomColor: parsed });
+          }
+        }
         break;
       case "defaultFontSize":
         await this.plugin.store.updateSettings({
@@ -156,7 +181,7 @@ export class StickyTopSettingTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName("Default sticky color")
-      .setDesc("Pastel color used for newly created sticky notes.")
+      .setDesc("Color used for newly created sticky notes.")
       .addDropdown((drop) => {
         drop
           .addOption("yellow", "Yellow")
@@ -164,9 +189,58 @@ export class StickyTopSettingTab extends PluginSettingTab {
           .addOption("blue", "Blue")
           .addOption("green", "Green")
           .addOption("purple", "Purple")
+          .addOption("custom", "Custom color")
           .setValue(settings.defaultColor)
           .onChange(async (value) => {
-            await this.plugin.store.updateSettings({ defaultColor: value as StickyColor });
+            if (isPresetColor(value) || value === "custom") {
+              await this.plugin.store.updateSettings({ defaultColor: value as StickyColor });
+            }
+          });
+      });
+
+    let colorPickerRef: ColorComponent | null = null;
+    let hexTextRef: TextComponent | null = null;
+    let syncingCustomColor = false;
+
+    new Setting(containerEl)
+      .setName("Default custom color")
+      .setDesc("Pick from the palette or enter a HEX / RGB color (#ffe4b5 or rgb(255, 228, 181)).")
+      .addColorPicker((picker) => {
+        colorPickerRef = picker;
+        picker.setValue(settings.defaultCustomColor).onChange(async (value) => {
+          if (syncingCustomColor) {
+            return;
+          }
+          const parsed = parseColorInput(value);
+          if (!parsed) {
+            return;
+          }
+          syncingCustomColor = true;
+          hexTextRef?.setValue(parsed);
+          hexTextRef?.inputEl.removeClass("is-invalid");
+          syncingCustomColor = false;
+          await this.plugin.store.updateSettings({ defaultCustomColor: parsed });
+        });
+      })
+      .addText((text) => {
+        hexTextRef = text;
+        text
+          .setPlaceholder("#ffe4b5 or rgb(255, 228, 181)")
+          .setValue(settings.defaultCustomColor)
+          .onChange(async (value) => {
+            if (syncingCustomColor) {
+              return;
+            }
+            const parsed = parseColorInput(value);
+            if (!parsed) {
+              text.inputEl.addClass("is-invalid");
+              return;
+            }
+            text.inputEl.removeClass("is-invalid");
+            syncingCustomColor = true;
+            colorPickerRef?.setValue(parsed);
+            syncingCustomColor = false;
+            await this.plugin.store.updateSettings({ defaultCustomColor: parsed });
           });
       });
 

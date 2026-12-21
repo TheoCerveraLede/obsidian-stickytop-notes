@@ -1,7 +1,13 @@
 // src/store.ts
 import type { Plugin } from "obsidian";
+import {
+  DEFAULT_CUSTOM_HEX,
+  isPresetColor,
+  normalizeHexColor,
+  updateRecentCustomColors,
+} from "./colorUtils";
 import { DEFAULT_SETTINGS } from "./settings";
-import type { PluginData, StickyNoteData, StickyTopSettings } from "./types";
+import type { PluginData, StickyColor, StickyNoteData, StickyTopSettings } from "./types";
 
 function generateId(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -37,11 +43,37 @@ export class StickyStore {
       return;
     }
 
-    const rawSettings = isRecord(raw.settings) ? (raw.settings as Partial<StickyTopSettings>) : {};
-    this.data.settings = {
+    const rawSettings = isRecord(raw.settings) ? raw.settings : {};
+    const mergedSettings: StickyTopSettings = {
       ...DEFAULT_SETTINGS,
-      ...rawSettings,
+      ...(rawSettings as Partial<StickyTopSettings>),
     };
+
+    const rawDefaultColor = rawSettings.defaultColor;
+    if (isPresetColor(rawDefaultColor) || rawDefaultColor === "custom") {
+      mergedSettings.defaultColor = rawDefaultColor;
+    } else {
+      mergedSettings.defaultColor = DEFAULT_SETTINGS.defaultColor;
+    }
+
+    mergedSettings.defaultCustomColor =
+      normalizeHexColor(rawSettings.defaultCustomColor) ?? DEFAULT_CUSTOM_HEX;
+
+    const cleanRecent: string[] = [];
+    if (Array.isArray(rawSettings.recentCustomColors)) {
+      for (const entry of rawSettings.recentCustomColors) {
+        const normalized = normalizeHexColor(entry);
+        if (normalized && !cleanRecent.includes(normalized)) {
+          cleanRecent.push(normalized);
+        }
+        if (cleanRecent.length >= 6) {
+          break;
+        }
+      }
+    }
+    mergedSettings.recentCustomColors = cleanRecent;
+
+    this.data.settings = mergedSettings;
 
     if (isRecord(raw.notes)) {
       const cleanNotes: Record<string, StickyNoteData[]> = {};
@@ -66,15 +98,36 @@ export class StickyStore {
 
   private normalizeSticky(raw: unknown): StickyNoteData {
     const item = isRecord(raw) ? raw : {};
-    const validColors = new Set(["yellow", "pink", "blue", "green", "purple"]);
-    const rawColor = typeof item.color === "string" && validColors.has(item.color)
-      ? (item.color as StickyNoteData["color"])
-      : this.data.settings.defaultColor;
+    const normalizedItemCustom = normalizeHexColor(item.customColor);
 
-    return {
+    let color: StickyColor;
+    let customColor: string | undefined;
+
+    if (isPresetColor(item.color)) {
+      color = item.color;
+      if (normalizedItemCustom) {
+        customColor = normalizedItemCustom;
+      }
+    } else if (item.color === "custom") {
+      color = "custom";
+      customColor = normalizedItemCustom ?? this.data.settings.defaultCustomColor;
+    } else {
+      const hexFromColor = normalizeHexColor(item.color);
+      if (hexFromColor) {
+        color = "custom";
+        customColor = hexFromColor;
+      } else {
+        color = this.data.settings.defaultColor;
+        if (color === "custom") {
+          customColor = this.data.settings.defaultCustomColor;
+        }
+      }
+    }
+
+    const sticky: StickyNoteData = {
       id: typeof item.id === "string" && item.id ? item.id : generateId(),
       text: typeof item.text === "string" ? item.text : "",
-      color: rawColor,
+      color,
       fontSize:
         typeof item.fontSize === "number" && Number.isFinite(item.fontSize)
           ? Math.max(9, Math.min(32, item.fontSize))
@@ -97,6 +150,12 @@ export class StickyStore {
           ? item.updatedAt
           : Date.now(),
     };
+
+    if (customColor) {
+      sticky.customColor = customColor;
+    }
+
+    return sticky;
   }
 
   async flushSave(): Promise<void> {
@@ -123,6 +182,18 @@ export class StickyStore {
       ...patch,
     };
     await this.flushSave();
+  }
+
+  recordRecentCustomColor(hex: string): void {
+    const normalized = normalizeHexColor(hex);
+    if (!normalized) {
+      return;
+    }
+    this.data.settings = {
+      ...this.data.settings,
+      recentCustomColors: updateRecentCustomColors(this.data.settings.recentCustomColors, normalized),
+    };
+    this.scheduleSave();
   }
 
   getStickies(filePath: string): StickyNoteData[] {
@@ -174,6 +245,10 @@ export class StickyStore {
       collapsed: false,
       updatedAt: Date.now(),
     };
+
+    if (this.data.settings.defaultColor === "custom") {
+      sticky.customColor = this.data.settings.defaultCustomColor;
+    }
 
     list.push(sticky);
     this.data.notes[filePath] = list;
